@@ -197,6 +197,8 @@
         errorCustomerAddress: document.getElementById("error-customer-address"),
         orderCustomerNote: document.getElementById("order-customer-note"),
         orderManualMaps: document.getElementById("order-manual-maps"),
+        mapPickerBlock: document.getElementById("map-picker-block"),
+        errorDeliveryLocation: document.getElementById("error-delivery-location"),
 
         btnUseMyLocation: document.getElementById("btn-use-my-location"),
         mapSearchInput: document.getElementById("map-search-input"),
@@ -960,6 +962,10 @@
 
         renderPinStatus();
         renderDistanceCard();
+        if (dom.mapPickerBlock) dom.mapPickerBlock.classList.remove("location-invalid");
+        if (dom.errorDeliveryLocation) dom.errorDeliveryLocation.hidden = true;
+        if (dom.orderManualMaps) dom.orderManualMaps.classList.remove("input-invalid");
+        if (dom.cartFormError) dom.cartFormError.hidden = true;
         updateCartUI();
         updateCartFooterTotals();
         saveCustomerDraft();
@@ -992,6 +998,10 @@
 
         renderPinStatus();
         renderDistanceCard();
+        if (dom.mapPickerBlock) dom.mapPickerBlock.classList.remove("location-invalid");
+        if (dom.errorDeliveryLocation) dom.errorDeliveryLocation.hidden = true;
+        if (dom.orderManualMaps) dom.orderManualMaps.classList.remove("input-invalid");
+        if (dom.cartFormError) dom.cartFormError.hidden = true;
         updateCartUI();
         updateCartFooterTotals();
         saveCustomerDraft();
@@ -1454,11 +1464,21 @@
     // =========================================================================
     // Checkout Validation & WhatsApp Dispatch
     // =========================================================================
+    function isValidManualMapsInput(raw) {
+        const text = (raw || "").trim();
+        if (!text) return false;
+        if (parseCoordinatesFromText(text)) return true;
+        return /^https?:\/\/(www\.)?(google\.com\/maps|maps\.google\.|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(text);
+    }
+
     function clearValidationErrors() {
         dom.orderCustomerName.classList.remove("input-invalid");
         dom.errorCustomerName.hidden = true;
         dom.orderCustomerAddress.classList.remove("input-invalid");
         dom.errorCustomerAddress.hidden = true;
+        if (dom.mapPickerBlock) dom.mapPickerBlock.classList.remove("location-invalid");
+        if (dom.errorDeliveryLocation) dom.errorDeliveryLocation.hidden = true;
+        if (dom.orderManualMaps) dom.orderManualMaps.classList.remove("input-invalid");
         dom.cartFormError.hidden = true;
     }
 
@@ -1481,21 +1501,57 @@
             firstInvalidEl = firstInvalidEl || dom.orderCustomerName;
         }
 
-        if (state.orderType === "delivery" && !dom.orderCustomerAddress.value.trim()) {
-            dom.orderCustomerAddress.classList.add("input-invalid");
-            dom.errorCustomerAddress.textContent = "Alamat lengkap & patokan wajib diisi untuk pesanan antar.";
-            dom.errorCustomerAddress.hidden = false;
-            firstInvalidEl = firstInvalidEl || dom.orderCustomerAddress;
+        if (state.orderType === "delivery") {
+            if (!dom.orderCustomerAddress.value.trim()) {
+                dom.orderCustomerAddress.classList.add("input-invalid");
+                dom.errorCustomerAddress.textContent = "Alamat lengkap & patokan wajib diisi untuk pesanan antar.";
+                dom.errorCustomerAddress.hidden = false;
+                firstInvalidEl = firstInvalidEl || dom.orderCustomerAddress;
+            }
+
+            // If user pasted coordinates in manual field without blurring, sync pin & ongkir right away
+            const manualMapsVal = dom.orderManualMaps ? dom.orderManualMaps.value.trim() : "";
+            if (!state.location && manualMapsVal) {
+                const parsedCoords = parseCoordinatesFromText(manualMapsVal);
+                if (parsedCoords) {
+                    setPinLocation(parsedCoords.lat, parsedCoords.lng, { fitBounds: true, reverseGeocode: false });
+                }
+            }
+
+            const hasPinnedCoords = Boolean(
+                state.location &&
+                typeof state.location.lat === "number" &&
+                typeof state.location.lng === "number"
+            );
+            const hasManualMapsLink = isValidManualMapsInput(manualMapsVal);
+
+            if (!hasPinnedCoords && !hasManualMapsLink) {
+                if (dom.mapPickerBlock) dom.mapPickerBlock.classList.add("location-invalid");
+                if (manualMapsVal && dom.orderManualMaps) {
+                    dom.orderManualMaps.classList.add("input-invalid");
+                }
+                if (dom.errorDeliveryLocation) {
+                    dom.errorDeliveryLocation.textContent = manualMapsVal
+                        ? "Link Google Maps / koordinat tidak valid. Tempel link Google Maps yang benar atau tandai titik lokasi langsung di peta."
+                        : "Wajib tandai lokasi di peta atau tekan \"Gunakan Lokasi Saya\" agar ongkir terhitung otomatis (atau tempel link Google Maps di bawah).";
+                    dom.errorDeliveryLocation.hidden = false;
+                }
+                firstInvalidEl = firstInvalidEl || dom.mapPickerBlock || dom.orderManualMaps;
+            }
         }
 
         if (firstInvalidEl) {
             dom.cartFormError.textContent =
                 state.orderType === "delivery"
-                    ? "Mohon lengkapi Nama Pemesan dan Alamat Lengkap sebelum mengirim ke WhatsApp."
+                    ? "Mohon lengkapi Nama Pemesan, Alamat Lengkap, dan Titik Lokasi (Sharelok) agar ongkir terhitung otomatis sebelum mengirim ke WhatsApp."
                     : "Mohon isi Nama Pemesan sebelum mengirim pesanan ambil di tempat.";
             dom.cartFormError.hidden = false;
             firstInvalidEl.scrollIntoView({ behavior: "smooth", block: "center" });
-            firstInvalidEl.focus();
+            if (firstInvalidEl === dom.mapPickerBlock && dom.btnUseMyLocation) {
+                dom.btnUseMyLocation.focus();
+            } else if (typeof firstInvalidEl.focus === "function") {
+                firstInvalidEl.focus();
+            }
             return false;
         }
 
@@ -2152,7 +2208,15 @@
             }
             saveCustomerDraft();
         });
-        dom.orderManualMaps.addEventListener("input", saveCustomerDraft);
+        dom.orderManualMaps.addEventListener("input", () => {
+            if (isValidManualMapsInput(dom.orderManualMaps.value)) {
+                if (dom.mapPickerBlock) dom.mapPickerBlock.classList.remove("location-invalid");
+                if (dom.errorDeliveryLocation) dom.errorDeliveryLocation.hidden = true;
+                dom.orderManualMaps.classList.remove("input-invalid");
+                dom.cartFormError.hidden = true;
+            }
+            saveCustomerDraft();
+        });
 
         // Map Controls
         dom.btnUseMyLocation.addEventListener("click", locateCurrentUser);

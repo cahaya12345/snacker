@@ -187,9 +187,11 @@
                             <p class="field-error" id="error-customer-address" role="alert" hidden></p>
                         </div>
 
-                        <div class="form-field map-picker-block">
+                        <div class="form-field map-picker-block" id="map-picker-block">
                             <div class="map-label-row">
-                                <label for="map-search-input" class="option-label">Titik Antar &amp; Hitung Ongkir</label>
+                                <label for="map-search-input" class="option-label">
+                                    Titik Antar / Sharelok <span class="required-star" aria-hidden="true">*</span>
+                                </label>
                                 <button type="button" class="btn-locate" id="btn-use-my-location">
                                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                         <circle cx="12" cy="12" r="3"></circle>
@@ -214,6 +216,7 @@
                             </div>
 
                             <div class="map-fallback-notice" id="map-fallback-notice" hidden></div>
+                            <p class="field-error" id="error-delivery-location" role="alert" hidden></p>
 
                             <div class="distance-ongkir-card" id="delivery-distance-card" hidden>
                                 <div class="distance-ongkir-top">
@@ -241,7 +244,7 @@
 
                             <div class="manual-maps-wrap">
                                 <label for="order-manual-maps" class="manual-maps-label">
-                                    Atau tempel link Google Maps / koordinat manual <span class="optional-tag">(opsional)</span>
+                                    Atau tempel link Google Maps / koordinat manual <span class="optional-tag">(alternatif jika peta/GPS terkendala)</span>
                                 </label>
                                 <input type="text" id="order-manual-maps" class="modal-note-input" placeholder="Contoh: https://maps.google.com/?q=-6.4024,107.4608 atau -6.4024, 107.4608">
                             </div>

@@ -2278,6 +2278,17 @@ body.has-cart-items .site-footer {
     border-radius: var(--radius-sm);
     background: var(--bg-canvas);
     border: 1px solid var(--border-subtle);
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast), background-color var(--transition-fast);
+}
+
+.map-picker-block.location-invalid {
+    border-color: #C23B22;
+    background: #FFF7F5;
+    box-shadow: 0 0 0 3px rgba(194, 59, 34, 0.12);
+}
+
+.map-picker-block.location-invalid .order-map-canvas {
+    border-color: #C23B22;
 }
 
 .map-label-row {
