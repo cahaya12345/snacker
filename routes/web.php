@@ -19,7 +19,7 @@ Route::get('/', [StorefrontController::class, 'index'])->name('storefront.index'
 Route::get('/api/bootstrap', [StorefrontController::class, 'bootstrap'])->name('storefront.bootstrap');
 Route::post('/api/orders', [OrderController::class, 'store'])->name('orders.store');
 Route::get('/media/{slug}', [MediaController::class, 'show'])
-    ->where('slug', '[A-Za-z0-9._-]+')
+    ->where('slug', '[A-Za-z0-9_-]+')
     ->name('media.show');
 
 /*

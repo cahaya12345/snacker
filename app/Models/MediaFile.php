@@ -41,14 +41,9 @@ class MediaFile extends Model
             [$raw, $mime] = self::downscaleWithGd($raw, $mime, $group === 'qris' ? 1200 : 1000);
         }
 
-        $ext = match ($mime) {
-            'image/png' => 'png',
-            'image/webp' => 'webp',
-            default => 'jpg',
-        };
-
         $prefix = preg_replace('/[^a-z0-9_-]/', '', strtolower($group)) ?: 'media';
-        $slug = $prefix . '-' . strtolower(Str::random(14)) . '.' . $ext;
+        // Avoid file extensions in the slug so PHP's built-in server always routes /media/{slug} through Laravel
+        $slug = $prefix . '-' . strtolower(Str::random(16));
 
         return static::query()->create([
             'slug' => $slug,
