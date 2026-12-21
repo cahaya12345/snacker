@@ -1,8 +1,22 @@
+[package]
+name = "cahaya12345/snacker"
+version = "0.1.0"
+description = "SNACKER Digital Menu, Ordering & Admin Dashboard (Laravel)"
+
 [dependencies]
 "php/php" = "^8.3"
 
 [fs]
-"/app" = "."
+"/app/app" = "app"
+"/app/bootstrap" = "bootstrap"
+"/app/config" = "config"
+"/app/database" = "database"
+"/app/public" = "public"
+"/app/public/storage" = "storage/app/public"
+"/app/resources" = "resources"
+"/app/routes" = "routes"
+"/app/storage" = "storage"
+"/app/vendor" = "vendor"
 
 [[command]]
 name = "run"
@@ -10,4 +24,4 @@ module = "php/php:php"
 runner = "wasi"
 
 [command.annotations.wasi]
-main-args = ["-t", "/app/public", "-S", "localhost:8080", "/app/server.php"]
+main-args = ["-t", "/app/public", "-S", "localhost:8080"]

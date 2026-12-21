@@ -1915,6 +1915,28 @@
     // =========================================================================
     // Event Listeners
     // =========================================================================
+    function scrollToMenuTopIfNeeded(smooth = true) {
+        const menuSection = document.getElementById("menu");
+        if (!menuSection) return;
+        const headerH = dom.header ? dom.header.offsetHeight : 70;
+        const rect = menuSection.getBoundingClientRect();
+        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+
+        // Immediately clamp if current scroll position overshoots shortened page height (prevents iOS blank space)
+        if (window.scrollY > maxScroll) {
+            window.scrollTo({ top: Math.max(0, menuSection.offsetTop - headerH - 8), behavior: "auto" });
+            return;
+        }
+
+        // If user switched category while scrolled deep into the menu, return cleanly to top of menu section
+        if (rect.top < headerH) {
+            window.scrollTo({
+                top: Math.max(0, menuSection.offsetTop - headerH - 8),
+                behavior: smooth ? "smooth" : "auto"
+            });
+        }
+    }
+
     function bindEvents() {
         window.addEventListener("scroll", () => {
             dom.header.classList.toggle("is-scrolled", window.scrollY > 14);
@@ -1945,12 +1967,14 @@
             state.activeCategory = btn.dataset.category;
             renderCategoryPills();
             renderMenuCatalog();
+            scrollToMenuTopIfNeeded(true);
         });
 
         dom.searchInput.addEventListener("input", () => {
             state.searchQuery = dom.searchInput.value;
             dom.searchClearBtn.hidden = state.searchQuery.length === 0;
             renderMenuCatalog();
+            scrollToMenuTopIfNeeded(false);
         });
 
         dom.searchClearBtn.addEventListener("click", () => {

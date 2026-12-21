@@ -13,5 +13,5 @@
         window.SNACKER_CATEGORIES = @json($categories);
         window.SNACKER_MENU = @json($menuItems);
     </script>
-    <script src="{{ asset('js/main.js') }}"></script>
+    <script src="{{ asset('js/main.js') }}?v=20261221"></script>
 @endpush
