@@ -1204,10 +1204,10 @@
                     </div>
                 </div>
                 <div class="menu-card-body">
-                    <button type="button" class="menu-card-clickable" data-open-modal="${item.id}">
+                    <div class="menu-card-clickable" role="button" tabindex="0" data-open-modal="${item.id}">
                         <h3 class="menu-card-title">${escapeHtml(item.name)}</h3>
                         <p class="menu-card-desc">${escapeHtml(item.description)}</p>
-                    </button>
+                    </div>
                     <div class="menu-card-footer">
                         <div class="menu-card-price-block">
                             <span class="menu-card-price">${formatRupiah(item.price)}</span>
@@ -2031,6 +2031,16 @@
             const openTrigger = e.target.closest("[data-open-modal]");
             if (openTrigger) {
                 openItemModal(openTrigger.dataset.openModal);
+            }
+        });
+
+        dom.menuCatalog.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" || e.key === " ") {
+                const openTrigger = e.target.closest(".menu-card-clickable[data-open-modal]");
+                if (openTrigger) {
+                    e.preventDefault();
+                    openItemModal(openTrigger.dataset.openModal);
+                }
             }
         });
 
