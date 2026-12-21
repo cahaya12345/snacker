@@ -316,10 +316,10 @@
                             <textarea id="edit-full-description" name="full_description" class="input" rows="2"></textarea>
                         </div>
                         <div class="field field-span-2">
-                            <label for="edit-image-file">Upload Foto Menu (JPG/PNG/WEBP, maks 5MB — tersimpan di Laravel Storage)</label>
+                            <label for="edit-image-file">Upload Foto Menu (JPG/PNG/WEBP, otomatis dioptimalkan &amp; tersimpan permanen di database)</label>
                             <div class="upload-preview-row">
                                 <img id="edit-image-preview" src="{{ asset('images/menu-placeholder.svg') }}" alt="Preview Menu" class="menu-preview-thumb">
-                                <input type="file" id="edit-image-file" name="image_file" accept="image/jpeg,image/png,image/webp" class="input">
+                                <input type="file" id="edit-image-file" name="image_file" accept="image/*" class="input">
                             </div>
                         </div>
                         <div class="field">
@@ -359,5 +359,5 @@
             placeholderImage: @json(asset('images/menu-placeholder.svg')),
         };
     </script>
-    <script src="{{ asset('js/admin.js') }}"></script>
+    <script src="{{ asset('js/admin.js') }}?v=20261221b"></script>
 @endpush

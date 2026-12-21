@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\MenuItem;
 use App\Models\StoreSetting;
+use App\Services\DatabaseBootstrapService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -12,6 +13,8 @@ class StorefrontController extends Controller
 {
     public function index(): View
     {
+        DatabaseBootstrapService::ensureInitialized();
+
         $config = StoreSetting::resolvedFrontendConfig();
         $menuItems = MenuItem::query()
             ->available()
@@ -38,6 +41,8 @@ class StorefrontController extends Controller
 
     public function bootstrap(): JsonResponse
     {
+        DatabaseBootstrapService::ensureInitialized();
+
         $config = StoreSetting::resolvedFrontendConfig();
         $menuItems = MenuItem::query()
             ->available()

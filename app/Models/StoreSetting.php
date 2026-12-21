@@ -81,6 +81,9 @@ class StoreSetting extends Model
         if (str_starts_with($normalized, 'http://') || str_starts_with($normalized, 'https://')) {
             return $normalized;
         }
+        if (str_starts_with($normalized, 'media/')) {
+            return asset($normalized);
+        }
         if (str_starts_with($normalized, 'storage/')) {
             $diskPath = substr($normalized, strlen('storage/'));
             return Storage::disk('public')->exists($diskPath) ? asset($normalized) : asset($fallback);

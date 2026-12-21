@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\MediaFile;
 use App\Models\StoreSetting;
+use App\Services\DatabaseBootstrapService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -64,8 +66,11 @@ class SettingController extends Controller
         }
 
         if ($request->hasFile('qris_file')) {
-            $stored = $request->file('qris_file')->store('qris', 'public');
-            $pairs['payment_qris_image'] = 'storage/' . ltrim((string) $stored, '/');
+            DatabaseBootstrapService::ensureInitialized();
+            $previousQris = (string) (StoreSetting::allMap()['payment_qris_image'] ?? '');
+            $media = MediaFile::storeUploadedFile($request->file('qris_file'), 'qris');
+            MediaFile::deleteByStoredPath($previousQris);
+            $pairs['payment_qris_image'] = 'media/' . $media->slug;
         }
 
         StoreSetting::setMany($pairs);

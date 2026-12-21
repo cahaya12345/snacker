@@ -62,6 +62,11 @@ class MenuItem extends Model
 
         $normalized = ltrim($path, '/');
 
+        // Database-backed persistent media upload (stored as `media/<slug>`)
+        if (str_starts_with($normalized, 'media/')) {
+            return asset($normalized);
+        }
+
         // Uploaded via Laravel public storage disk (stored as `menus/xxx.jpg` or `storage/menus/xxx.jpg`)
         if (str_starts_with($normalized, 'storage/')) {
             $diskPath = substr($normalized, strlen('storage/'));

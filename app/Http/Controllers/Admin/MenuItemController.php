@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\MediaFile;
 use App\Models\MenuItem;
+use App\Services\DatabaseBootstrapService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -13,6 +15,8 @@ class MenuItemController extends Controller
 {
     public function index(): JsonResponse
     {
+        DatabaseBootstrapService::ensureInitialized();
+
         $items = MenuItem::query()
             ->ordered()
             ->get()
@@ -74,11 +78,14 @@ class MenuItemController extends Controller
             $validated['image'] ?? $previousImage
         );
 
-        // Clean up replaced storage upload if a new file was uploaded
-        if ($request->hasFile('image_file') && str_starts_with($previousImage, 'storage/menus/')) {
-            $oldDiskPath = substr($previousImage, strlen('storage/'));
-            if (Storage::disk('public')->exists($oldDiskPath)) {
-                Storage::disk('public')->delete($oldDiskPath);
+        // Clean up replaced uploaded image (database media or legacy storage file)
+        if ($request->hasFile('image_file')) {
+            MediaFile::deleteByStoredPath($previousImage);
+            if (str_starts_with($previousImage, 'storage/menus/')) {
+                $oldDiskPath = substr($previousImage, strlen('storage/'));
+                if (Storage::disk('public')->exists($oldDiskPath)) {
+                    Storage::disk('public')->delete($oldDiskPath);
+                }
             }
         }
 
@@ -123,6 +130,7 @@ class MenuItemController extends Controller
     public function destroy(MenuItem $menuItem): JsonResponse
     {
         $img = (string) $menuItem->image;
+        MediaFile::deleteByStoredPath($img);
         if (str_starts_with($img, 'storage/menus/')) {
             $diskPath = substr($img, strlen('storage/'));
             if (Storage::disk('public')->exists($diskPath)) {
@@ -157,8 +165,9 @@ class MenuItemController extends Controller
     private function resolveUploadedOrDefaultImage(Request $request, string $category, string $fallbackPath): string
     {
         if ($request->hasFile('image_file')) {
-            $stored = $request->file('image_file')->store('menus', 'public');
-            return 'storage/' . ltrim((string) $stored, '/');
+            DatabaseBootstrapService::ensureInitialized();
+            $media = MediaFile::storeUploadedFile($request->file('image_file'), 'menus');
+            return 'media/' . $media->slug;
         }
 
         $trimmed = trim($fallbackPath);

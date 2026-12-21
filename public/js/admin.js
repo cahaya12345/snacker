@@ -292,6 +292,55 @@
         }
     }
 
+    async function compressImageForUpload(file, maxWidth = 1000, quality = 0.82) {
+        if (!file || !file.type || !file.type.startsWith("image/")) return file;
+        // Keep tiny already-optimized images untouched
+        if (file.size <= 140 * 1024 && (file.type === "image/jpeg" || file.type === "image/webp" || file.type === "image/png")) {
+            return file;
+        }
+        try {
+            const img = await new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file);
+                const el = new Image();
+                el.onload = () => {
+                    URL.revokeObjectURL(url);
+                    resolve(el);
+                };
+                el.onerror = (err) => {
+                    URL.revokeObjectURL(url);
+                    reject(err);
+                };
+                el.src = url;
+            });
+
+            const origW = img.naturalWidth || img.width;
+            const origH = img.naturalHeight || img.height;
+            if (!origW || !origH) return file;
+
+            const scale = origW > maxWidth ? maxWidth / origW : 1;
+            const targetW = Math.max(1, Math.round(origW * scale));
+            const targetH = Math.max(1, Math.round(origH * scale));
+
+            const canvas = document.createElement("canvas");
+            canvas.width = targetW;
+            canvas.height = targetH;
+            const ctx = canvas.getContext("2d");
+            if (!ctx) return file;
+
+            ctx.fillStyle = "#FFFFFF";
+            ctx.fillRect(0, 0, targetW, targetH);
+            ctx.drawImage(img, 0, 0, targetW, targetH);
+
+            const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+            if (!blob) return file;
+
+            const baseName = (file.name || "menu-photo").replace(/\.[^.]+$/, "");
+            return new File([blob], `${baseName}.jpg`, { type: "image/jpeg", lastModified: Date.now() });
+        } catch (_) {
+            return file;
+        }
+    }
+
     // =========================================================================
     // Event Bindings
     // =========================================================================
@@ -371,6 +420,11 @@
                 const id = Number($("edit-id").value || 0);
                 const url = id > 0 ? `${ROUTES.menusBase}/${id}` : ROUTES.menusStore;
                 const fd = new FormData($("menu-editor-form"));
+                const rawFile = $("edit-image-file").files?.[0];
+                if (rawFile) {
+                    const optimized = await compressImageForUpload(rawFile, 1000, 0.82);
+                    fd.set("image_file", optimized, optimized.name || "menu.jpg");
+                }
                 fd.set("is_available", $("edit-is-available").checked ? "1" : "0");
                 fd.set("is_best_seller", $("edit-is-bestseller").checked ? "1" : "0");
                 const data = await apiFetch(url, { method: "POST", body: fd });
@@ -427,6 +481,11 @@
             btn.textContent = "Menyimpan...";
             try {
                 const fd = new FormData($("admin-settings-form"));
+                const rawQris = $("set-qris-file").files?.[0];
+                if (rawQris) {
+                    const optimizedQris = await compressImageForUpload(rawQris, 1200, 0.86);
+                    fd.set("qris_file", optimizedQris, optimizedQris.name || "qris.jpg");
+                }
                 const data = await apiFetch(ROUTES.settingsUpdate, { method: "POST", body: fd });
                 if (data.settings?.payment_qris_image_url) {
                     $("set-qris-preview").src = data.settings.payment_qris_image_url;

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\DatabaseBootstrapService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,6 +17,8 @@ class AuthController extends Controller
 {
     public function showLogin(): View|RedirectResponse
     {
+        DatabaseBootstrapService::ensureInitialized();
+
         if (Auth::check() && Auth::user()?->is_admin) {
             return redirect()->route('admin.dashboard');
         }
@@ -25,6 +28,8 @@ class AuthController extends Controller
 
     public function session(): JsonResponse
     {
+        DatabaseBootstrapService::ensureInitialized();
+
         $user = Auth::user();
         $isAdmin = $user !== null && (bool) $user->is_admin;
 
@@ -43,6 +48,8 @@ class AuthController extends Controller
 
     public function login(Request $request): JsonResponse|RedirectResponse
     {
+        DatabaseBootstrapService::ensureInitialized();
+
         $identifier = trim((string) ($request->input('username') ?: $request->input('email', '')));
         $password = (string) $request->input('password', '');
 

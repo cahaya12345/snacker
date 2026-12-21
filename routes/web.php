@@ -5,6 +5,7 @@ use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\MenuItemController;
 use App\Http\Controllers\Admin\OrderController as AdminOrderController;
 use App\Http\Controllers\Admin\SettingController;
+use App\Http\Controllers\MediaController;
 use App\Http\Controllers\OrderController;
 use App\Http\Controllers\StorefrontController;
 use Illuminate\Support\Facades\Route;
@@ -17,6 +18,9 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [StorefrontController::class, 'index'])->name('storefront.index');
 Route::get('/api/bootstrap', [StorefrontController::class, 'bootstrap'])->name('storefront.bootstrap');
 Route::post('/api/orders', [OrderController::class, 'store'])->name('orders.store');
+Route::get('/media/{slug}', [MediaController::class, 'show'])
+    ->where('slug', '[A-Za-z0-9._-]+')
+    ->name('media.show');
 
 /*
 |--------------------------------------------------------------------------
