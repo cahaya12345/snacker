@@ -63,7 +63,10 @@
                         <option value="minuman">Minuman</option>
                     </select>
                 </div>
-                <button type="button" class="btn btn-primary" id="btn-add-menu">+ Tambah Menu Baru</button>
+                <div class="toolbar-actions">
+                    <button type="button" class="btn btn-outline" id="btn-open-export-modal">Download Daftar Menu</button>
+                    <button type="button" class="btn btn-primary" id="btn-add-menu">+ Tambah Menu Baru</button>
+                </div>
             </div>
 
             <div class="table-wrap">
@@ -337,6 +340,91 @@
         </div>
     </div>
 
+    <!-- MODAL DOWNLOAD DAFTAR MENU (PDF / GAMBAR) -->
+    <div class="modal-backdrop" id="menu-export-modal" role="dialog" aria-modal="true" aria-labelledby="export-modal-title" hidden>
+        <div class="modal-box modal-box--wide">
+            <div class="modal-head">
+                <div>
+                    <h3 id="export-modal-title">Download Daftar Menu Resto</h3>
+                    <p class="modal-head-sub">Otomatis mengikuti menu terbaru, harga, nomor WhatsApp, dan metode pembayaran.</p>
+                </div>
+                <button type="button" class="close-x" id="close-export-modal" aria-label="Tutup">&times;</button>
+            </div>
+
+            <div class="modal-body-scroll export-modal-body">
+                <div class="export-controls-col">
+                    <div class="export-block">
+                        <span class="export-block-title">1. Download Lengkap (Semua Jenis)</span>
+                        <p class="export-block-desc">Berisi seluruh menu Makanan, Cemilan, dan Minuman lengkap dalam 3 bagian terpisah agar rapi dan tidak penuh.</p>
+                        <div class="export-full-actions">
+                            <button type="button" class="btn btn-primary btn-export-action" data-export-action="all-pdf">Download PDF Lengkap (3 Bagian)</button>
+                            <button type="button" class="btn btn-outline btn-export-action" data-export-action="all-png">Download 3 Gambar Terpisah (PNG)</button>
+                        </div>
+                    </div>
+
+                    <div class="export-block">
+                        <span class="export-block-title">2. Download Terpisah (Satu per Satu)</span>
+                        <div class="export-cat-list">
+                            <div class="export-cat-row">
+                                <div>
+                                    <strong>Menu Makanan</strong>
+                                    <small id="export-count-makanan">0 menu</small>
+                                </div>
+                                <div class="action-pair">
+                                    <button type="button" class="btn btn-outline btn-sm btn-export-action" data-export-action="cat-png" data-export-cat="makanan">Gambar PNG</button>
+                                    <button type="button" class="btn btn-primary btn-sm btn-export-action" data-export-action="cat-pdf" data-export-cat="makanan">PDF</button>
+                                </div>
+                            </div>
+                            <div class="export-cat-row">
+                                <div>
+                                    <strong>Menu Cemilan</strong>
+                                    <small id="export-count-cemilan">0 menu</small>
+                                </div>
+                                <div class="action-pair">
+                                    <button type="button" class="btn btn-outline btn-sm btn-export-action" data-export-action="cat-png" data-export-cat="cemilan">Gambar PNG</button>
+                                    <button type="button" class="btn btn-primary btn-sm btn-export-action" data-export-action="cat-pdf" data-export-cat="cemilan">PDF</button>
+                                </div>
+                            </div>
+                            <div class="export-cat-row">
+                                <div>
+                                    <strong>Menu Minuman</strong>
+                                    <small id="export-count-minuman">0 menu</small>
+                                </div>
+                                <div class="action-pair">
+                                    <button type="button" class="btn btn-outline btn-sm btn-export-action" data-export-action="cat-png" data-export-cat="minuman">Gambar PNG</button>
+                                    <button type="button" class="btn btn-primary btn-sm btn-export-action" data-export-action="cat-pdf" data-export-cat="minuman">PDF</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <label class="check-row export-option-check">
+                        <input type="checkbox" id="export-include-unavailable">
+                        <span>Sertakan menu yang sedang habis</span>
+                    </label>
+                </div>
+
+                <div class="export-preview-col">
+                    <div class="export-preview-bar">
+                        <div class="export-preview-tabs" role="tablist" aria-label="Pratinjau kategori poster menu">
+                            <button type="button" class="export-tab-btn active" data-preview-cat="makanan">Makanan</button>
+                            <button type="button" class="export-tab-btn" data-preview-cat="cemilan">Cemilan</button>
+                            <button type="button" class="export-tab-btn" data-preview-cat="minuman">Minuman</button>
+                        </div>
+                        <span class="export-preview-hint">Pratinjau Langsung</span>
+                    </div>
+                    <div class="export-preview-stage" id="export-preview-stage">
+                        <p class="export-preview-loading">Menyiapkan pratinjau daftar menu...</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-foot">
+                <button type="button" class="btn btn-outline" id="btn-close-export-footer">Tutup</button>
+            </div>
+        </div>
+    </div>
+
     <div class="admin-toast" id="admin-toast" hidden></div>
 @endsection
 
@@ -353,7 +441,10 @@
             accountUpdate: @json(route('admin.account.update', [], false)),
             loginUrl: @json(route('admin.login', [], false)),
             placeholderImage: @json(asset('images/menu-placeholder.svg')),
+            logoUrl: @json(asset('images/logo-snacker.png')),
+            qrisFallbackUrl: @json(asset('images/qris-snacker.jpg')),
         };
     </script>
-    <script src="{{ asset('js/admin.js') }}?v=20261222b"></script>
+    <script src="{{ asset('js/menu-poster-export.js') }}?v=20261222c"></script>
+    <script src="{{ asset('js/admin.js') }}?v=20261222c"></script>
 @endpush

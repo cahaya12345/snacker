@@ -19,6 +19,7 @@
         items: [],
         orders: [],
         settings: {},
+        exportPreviewCategory: "makanan",
         toastTimer: null
     };
 
@@ -190,6 +191,100 @@
 
     function closeMenuModal() {
         $("menu-editor-modal").hidden = true;
+    }
+
+    // =========================================================================
+    // Restaurant Menu Export (PDF & PNG Posters)
+    // =========================================================================
+    function updateExportCategoryCounts() {
+        const includeUnavailable = Boolean($("export-include-unavailable")?.checked);
+        ["makanan", "cemilan", "minuman"].forEach((cat) => {
+            const count = state.items.filter(
+                (it) => it.category === cat && (includeUnavailable || Number(it.is_available) === 1)
+            ).length;
+            const el = $(`export-count-${cat}`);
+            if (el) el.textContent = `${count} menu`;
+        });
+    }
+
+    async function renderExportPreview() {
+        const stage = $("export-preview-stage");
+        const exporter = window.SnackerMenuExporter;
+        if (!stage || !exporter) return;
+
+        stage.innerHTML = `<p class="export-preview-loading">Menyiapkan pratinjau daftar menu...</p>`;
+        const includeUnavailable = Boolean($("export-include-unavailable")?.checked);
+
+        try {
+            const canvas = await exporter.renderCategoryPosterCanvas(
+                state.exportPreviewCategory,
+                state.items,
+                state.settings,
+                ROUTES,
+                includeUnavailable
+            );
+            stage.innerHTML = "";
+            stage.appendChild(canvas);
+        } catch (err) {
+            stage.innerHTML = `<p class="export-preview-loading">Gagal memuat pratinjau: ${escapeHtml(err.message || "Error")}</p>`;
+        }
+    }
+
+    async function openExportModal() {
+        const modal = $("menu-export-modal");
+        if (!modal) return;
+        modal.hidden = false;
+        // Refresh live menus & settings so newly added items/prices/contacts are always included
+        try {
+            await Promise.all([loadMenu(), loadSettings()]);
+        } catch (_) {
+            // Fall back to already loaded state
+        }
+        updateExportCategoryCounts();
+        document.querySelectorAll("[data-preview-cat]").forEach((btn) => {
+            btn.classList.toggle("active", btn.dataset.previewCat === state.exportPreviewCategory);
+        });
+        await renderExportPreview();
+    }
+
+    function closeExportModal() {
+        const modal = $("menu-export-modal");
+        if (modal) modal.hidden = true;
+    }
+
+    async function handleExportAction(btn) {
+        const exporter = window.SnackerMenuExporter;
+        if (!exporter) {
+            showToast("Modul export menu belum siap.");
+            return;
+        }
+        const action = btn.dataset.exportAction;
+        const cat = btn.dataset.exportCat || state.exportPreviewCategory;
+        const includeUnavailable = Boolean($("export-include-unavailable")?.checked);
+        const origText = btn.textContent;
+
+        btn.disabled = true;
+        btn.textContent = "Memproses...";
+        try {
+            if (action === "all-pdf") {
+                await exporter.downloadAllPdf(state.items, state.settings, ROUTES, includeUnavailable);
+                showToast("PDF daftar menu lengkap berhasil diunduh");
+            } else if (action === "all-png") {
+                await exporter.downloadAllPngSeparate(state.items, state.settings, ROUTES, includeUnavailable);
+                showToast("3 gambar daftar menu (Makanan, Cemilan, Minuman) berhasil diunduh");
+            } else if (action === "cat-png") {
+                await exporter.downloadCategoryPng(cat, state.items, state.settings, ROUTES, includeUnavailable);
+                showToast(`Gambar menu ${cat} berhasil diunduh`);
+            } else if (action === "cat-pdf") {
+                await exporter.downloadCategoryPdf(cat, state.items, state.settings, ROUTES, includeUnavailable);
+                showToast(`PDF menu ${cat} berhasil diunduh`);
+            }
+        } catch (err) {
+            showToast(err.message || "Gagal membuat file daftar menu.");
+        } finally {
+            btn.disabled = false;
+            btn.textContent = origText;
+        }
     }
 
     // =========================================================================
@@ -401,6 +496,29 @@
         $("admin-menu-search").addEventListener("input", renderMenuTable);
         $("admin-menu-cat-filter").addEventListener("change", renderMenuTable);
         $("btn-add-menu").addEventListener("click", () => openMenuModal(null));
+        $("btn-open-export-modal")?.addEventListener("click", openExportModal);
+        $("close-export-modal")?.addEventListener("click", closeExportModal);
+        $("btn-close-export-footer")?.addEventListener("click", closeExportModal);
+        $("menu-export-modal")?.addEventListener("click", (e) => {
+            if (e.target === $("menu-export-modal")) closeExportModal();
+            const tabBtn = e.target.closest("[data-preview-cat]");
+            if (tabBtn) {
+                state.exportPreviewCategory = tabBtn.dataset.previewCat;
+                document.querySelectorAll("[data-preview-cat]").forEach((el) => {
+                    el.classList.toggle("active", el === tabBtn);
+                });
+                renderExportPreview();
+                return;
+            }
+            const expBtn = e.target.closest("[data-export-action]");
+            if (expBtn) {
+                handleExportAction(expBtn);
+            }
+        });
+        $("export-include-unavailable")?.addEventListener("change", () => {
+            updateExportCategoryCounts();
+            renderExportPreview();
+        });
         $("close-menu-modal").addEventListener("click", closeMenuModal);
         $("cancel-menu-modal").addEventListener("click", closeMenuModal);
         $("menu-editor-modal").addEventListener("click", (e) => {
@@ -581,6 +699,9 @@
                     fd.set("qris_file", optimizedQris, optimizedQris.name || "qris.jpg");
                 }
                 const data = await apiFetch(ROUTES.settingsUpdate, { method: "POST", body: fd });
+                if (data.settings) {
+                    state.settings = data.settings;
+                }
                 if (data.settings?.payment_qris_image_url) {
                     $("set-qris-preview").src = data.settings.payment_qris_image_url;
                 }
@@ -624,7 +745,10 @@
         });
 
         document.addEventListener("keydown", (e) => {
-            if (e.key === "Escape" && !$("menu-editor-modal").hidden) closeMenuModal();
+            if (e.key === "Escape") {
+                if (!$("menu-editor-modal").hidden) closeMenuModal();
+                if ($("menu-export-modal") && !$("menu-export-modal").hidden) closeExportModal();
+            }
         });
     }
 
