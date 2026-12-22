@@ -171,7 +171,6 @@
             $("edit-badge").value = item.badge || "";
             $("edit-options-type").value = item.options_type || "none";
             $("edit-description").value = item.description || "";
-            $("edit-full-description").value = item.full_description || "";
             $("edit-image-current").value = item.image || "";
             $("edit-image-preview").src = item.image_url || ROUTES.placeholderImage;
             $("edit-sort-order").value = item.sort_order || 0;
@@ -220,17 +219,65 @@
                 ? `<a href="${escapeHtml(order.customer_maps_url)}" target="_blank" rel="noopener noreferrer">Buka Pin Lokasi Google Maps ↗</a>`
                 : "";
 
+            const cancelStatus = order.cancel_status || "none";
+            const isTerminal = order.status === "selesai" || order.status === "dibatalkan";
+            const isPendingCancel = cancelStatus === "pending";
+            const statusDisabled = isTerminal || isPendingCancel ? "disabled" : "";
+            const statusTitle = isPendingCancel
+                ? "Putuskan pengajuan pembatalan terlebih dahulu"
+                : (isTerminal ? "Pesanan final tidak dapat diubah" : "");
+
+            let cancelPillHtml = "";
+            let cancelSectionHtml = "";
+
+            if (isPendingCancel) {
+                cancelPillHtml = `<span class="pill-tag pill-tag--warn">Pengajuan Batal</span>`;
+                cancelSectionHtml = `
+                    <div class="order-cancel-review order-cancel-review--pending">
+                        <div class="cancel-review-title">Pengajuan Pembatalan dari Pembeli ${order.cancel_requested_at ? `<small>(${escapeHtml(order.cancel_requested_at)})</small>` : ""}</div>
+                        <p class="cancel-review-reason"><strong>Alasan pembeli:</strong> ${escapeHtml(order.cancel_reason || "-")}</p>
+                        <input type="text"
+                               class="input cancel-decision-input"
+                               data-cancel-note-for="${order.id}"
+                               placeholder="Tulis alasan penolakan / catatan resto (wajib jika menolak)..."
+                               maxlength="250">
+                        <div class="cancel-review-actions">
+                            <button type="button" class="btn btn-danger-soft btn-sm" data-cancel-decision="approve" data-order-id="${order.id}">Setujui Pembatalan</button>
+                            <button type="button" class="btn btn-primary btn-sm" data-cancel-decision="reject" data-mark-processing="1" data-order-id="${order.id}">Tolak &amp; Proses Pesanan</button>
+                            <button type="button" class="btn btn-outline btn-sm" data-cancel-decision="reject" data-mark-processing="0" data-order-id="${order.id}">Tolak Pembatalan</button>
+                        </div>
+                    </div>
+                `;
+            } else if (cancelStatus === "rejected") {
+                cancelPillHtml = `<span class="pill-tag pill-tag--danger">Batal Ditolak</span>`;
+                cancelSectionHtml = `
+                    <div class="order-cancel-review order-cancel-review--rejected">
+                        <div class="cancel-review-title">Pembatalan Ditolak Resto ${order.cancel_decided_at ? `<small>(${escapeHtml(order.cancel_decided_at)})</small>` : ""}</div>
+                        <p class="cancel-review-reason"><strong>Alasan pembeli:</strong> ${escapeHtml(order.cancel_reason || "-")} · <strong>Catatan resto:</strong> ${escapeHtml(order.cancel_decision_note || "-")}</p>
+                    </div>
+                `;
+            } else if (cancelStatus === "approved") {
+                cancelPillHtml = `<span class="pill-tag pill-tag--muted">Batal Disetujui</span>`;
+                cancelSectionHtml = `
+                    <div class="order-cancel-review order-cancel-review--approved">
+                        <div class="cancel-review-title">Pembatalan Disetujui ${order.cancel_decided_at ? `<small>(${escapeHtml(order.cancel_decided_at)})</small>` : ""}</div>
+                        <p class="cancel-review-reason"><strong>Alasan pembeli:</strong> ${escapeHtml(order.cancel_reason || "-")}${order.cancel_decision_note ? ` · <strong>Catatan:</strong> ${escapeHtml(order.cancel_decision_note)}` : ""}</p>
+                    </div>
+                `;
+            }
+
             return `
-                <article class="order-card">
+                <article class="order-card ${isPendingCancel ? "order-card--cancel-pending" : ""}">
                     <div class="order-head">
                         <div class="order-meta">
                             <span class="order-code">${escapeHtml(order.order_code)}</span>
                             <span class="pill-tag">${order.order_type === "pickup" ? "Ambil di Tempat" : "Delivery"}</span>
                             <span class="pill-tag">${escapeHtml(order.payment_method)}</span>
+                            ${cancelPillHtml}
                             <span class="order-time">${escapeHtml(order.created_at)}</span>
                         </div>
                         <div class="action-pair">
-                            <select class="input" style="padding:0.35rem 0.65rem;font-size:0.8rem;" data-order-status="${order.id}">
+                            <select class="input" style="padding:0.35rem 0.65rem;font-size:0.8rem;" data-order-status="${order.id}" ${statusDisabled} title="${escapeHtml(statusTitle)}">
                                 <option value="baru" ${order.status === "baru" ? "selected" : ""}>Baru</option>
                                 <option value="diproses" ${order.status === "diproses" ? "selected" : ""}>Diproses</option>
                                 <option value="selesai" ${order.status === "selesai" ? "selected" : ""}>Selesai</option>
@@ -239,6 +286,7 @@
                             <button type="button" class="btn btn-danger-soft btn-sm" data-delete-order="${order.id}">Hapus</button>
                         </div>
                     </div>
+                    ${cancelSectionHtml}
                     <div class="order-body-grid">
                         <ul class="order-items-ul">${itemsHtml}</ul>
                         <div class="order-customer-box">
@@ -449,18 +497,64 @@
             if (!sel) return;
             try {
                 const id = Number(sel.dataset.orderStatus);
-                await apiFetch(`${ROUTES.ordersBase}/${id}/status`, {
+                const data = await apiFetch(`${ROUTES.ordersBase}/${id}/status`, {
                     method: "PATCH",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ status: sel.value })
                 });
-                showToast("Status pesanan diperbarui");
+                await loadOrders();
+                showToast(data.message || "Status pesanan diperbarui");
             } catch (err) {
+                await loadOrders();
                 showToast(err.message);
             }
         });
 
         $("admin-orders-list").addEventListener("click", async (e) => {
+            const decisionBtn = e.target.closest("[data-cancel-decision]");
+            if (decisionBtn) {
+                const id = Number(decisionBtn.dataset.orderId);
+                const decision = decisionBtn.dataset.cancelDecision;
+                const markProcessing = decisionBtn.dataset.markProcessing === "1";
+                const noteInput = document.querySelector(`[data-cancel-note-for="${id}"]`);
+                const note = noteInput ? noteInput.value.trim() : "";
+
+                if (decision === "reject" && note.length < 3) {
+                    showToast("Isi alasan penolakan minimal 3 karakter agar jelas bagi pembeli.");
+                    if (noteInput) noteInput.focus();
+                    return;
+                }
+
+                const confirmMsg = decision === "approve"
+                    ? "Setujui pengajuan pembatalan ini? Status pesanan akan menjadi Dibatalkan (final)."
+                    : (markProcessing
+                        ? "Tolak pembatalan dan langsung ubah status ke Diproses? Pembeli tidak akan bisa membatalkan lagi."
+                        : "Tolak pengajuan pembatalan ini? Pembeli tidak akan bisa membatalkan pesanan ini lagi.");
+
+                if (!confirm(confirmMsg)) return;
+
+                decisionBtn.disabled = true;
+                try {
+                    const data = await apiFetch(`${ROUTES.ordersBase}/${id}/cancel-decision`, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            decision,
+                            note,
+                            mark_processing: markProcessing
+                        })
+                    });
+                    await loadOrders();
+                    showToast(data.message || "Keputusan pembatalan disimpan");
+                } catch (err) {
+                    await loadOrders();
+                    showToast(err.message);
+                } finally {
+                    decisionBtn.disabled = false;
+                }
+                return;
+            }
+
             const delBtn = e.target.closest("[data-delete-order]");
             if (!delBtn) return;
             if (!confirm("Hapus catatan pesanan ini?")) return;

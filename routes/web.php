@@ -18,6 +18,12 @@ use Illuminate\Support\Facades\Route;
 Route::get('/', [StorefrontController::class, 'index'])->name('storefront.index');
 Route::get('/api/bootstrap', [StorefrontController::class, 'bootstrap'])->name('storefront.bootstrap');
 Route::post('/api/orders', [OrderController::class, 'store'])->name('orders.store');
+Route::get('/api/orders/{orderCode}/status', [OrderController::class, 'status'])
+    ->where('orderCode', '[A-Za-z0-9_-]+')
+    ->name('orders.status');
+Route::post('/api/orders/{orderCode}/cancel-request', [OrderController::class, 'requestCancel'])
+    ->where('orderCode', '[A-Za-z0-9_-]+')
+    ->name('orders.cancel-request');
 Route::get('/media/{slug}', [MediaController::class, 'show'])
     ->where('slug', '[A-Za-z0-9_-]+')
     ->name('media.show');
@@ -58,6 +64,7 @@ Route::prefix('admin')->name('admin.')->group(function (): void {
         // Incoming Orders
         Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
         Route::patch('/orders/{order}/status', [AdminOrderController::class, 'updateStatus'])->name('orders.status');
+        Route::post('/orders/{order}/cancel-decision', [AdminOrderController::class, 'decideCancellation'])->name('orders.cancel-decision');
         Route::delete('/orders/{order}', [AdminOrderController::class, 'destroy'])->name('orders.destroy');
     });
 });

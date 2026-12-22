@@ -424,6 +424,72 @@ button, input, select, textarea { font-family: inherit; color: inherit; }
 
 .order-grand { font-family: var(--font-display); font-size: 1.15rem; color: var(--terracotta); font-variant-numeric: tabular-nums; }
 
+.order-card--cancel-pending {
+    border-color: #F59E0B;
+    box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.14);
+}
+
+.pill-tag--warn { background: #FEF3C7; color: #92400E; }
+.pill-tag--danger { background: #FEE2E2; color: #991B1B; }
+.pill-tag--muted { background: #F3F4F6; color: #4B5563; }
+
+.order-cancel-review {
+    border-radius: 12px;
+    padding: 0.85rem 0.95rem;
+    margin-bottom: 0.9rem;
+    font-size: 0.84rem;
+}
+
+.order-cancel-review--pending {
+    background: #FFFBEB;
+    border: 1px solid #FDE68A;
+    color: #92400E;
+}
+
+.order-cancel-review--rejected {
+    background: #FEF2F2;
+    border: 1px solid #FECACA;
+    color: #991B1B;
+}
+
+.order-cancel-review--approved {
+    background: #F9FAFB;
+    border: 1px solid var(--border);
+    color: var(--ink-soft);
+}
+
+.cancel-review-title {
+    font-weight: 700;
+    margin-bottom: 0.3rem;
+}
+
+.cancel-review-title small {
+    font-weight: 500;
+    opacity: 0.85;
+}
+
+.cancel-review-reason {
+    margin: 0 0 0.55rem;
+    line-height: 1.45;
+}
+
+.order-cancel-review--rejected .cancel-review-reason,
+.order-cancel-review--approved .cancel-review-reason {
+    margin-bottom: 0;
+}
+
+.cancel-decision-input {
+    width: 100%;
+    margin-bottom: 0.6rem;
+    background: #FFFFFF;
+}
+
+.cancel-review-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+}
+
 /* Settings & Account Blocks */
 .settings-form { display: flex; flex-direction: column; gap: 1.25rem; }
 .card-block {

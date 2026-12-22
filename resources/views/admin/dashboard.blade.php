@@ -308,12 +308,8 @@
                             </select>
                         </div>
                         <div class="field field-span-2">
-                            <label for="edit-description">Deskripsi Singkat (tampil di kartu menu)</label>
-                            <textarea id="edit-description" name="description" class="input" rows="2" placeholder="Deskripsi singkat 1–2 kalimat yang menggugah selera"></textarea>
-                        </div>
-                        <div class="field field-span-2">
-                            <label for="edit-full-description">Deskripsi Lengkap (tampil di modal detail)</label>
-                            <textarea id="edit-full-description" name="full_description" class="input" rows="2"></textarea>
+                            <label for="edit-description">Deskripsi Simpel (Opsional)</label>
+                            <textarea id="edit-description" name="description" class="input" rows="2" placeholder="Contoh: Ayam bakar kecap dengan nasi, sambal, dan lalapan."></textarea>
                         </div>
                         <div class="field field-span-2">
                             <label for="edit-image-file">Upload Foto Menu (JPG/PNG/WEBP, otomatis dioptimalkan &amp; tersimpan permanen di database)</label>
@@ -359,5 +355,5 @@
             placeholderImage: @json(asset('images/menu-placeholder.svg')),
         };
     </script>
-    <script src="{{ asset('js/admin.js') }}?v=20261221b"></script>
+    <script src="{{ asset('js/admin.js') }}?v=20261222b"></script>
 @endpush

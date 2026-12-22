@@ -110,6 +110,7 @@
 
     const CART_STORAGE_KEY = "snacker_order_cart_v1";
     const CUSTOMER_STORAGE_KEY = "snacker_customer_draft_v2";
+    const ACTIVE_ORDER_STORAGE_KEY = "snacker_active_order_v1";
 
     // Application State
     const state = {
@@ -126,7 +127,10 @@
         deliveryDistanceKm: null,
         deliveryDistanceMethod: "",
         routeRequestSeq: 0,
-        lastOrder: null, // { id, timestamp, message, waUrl }
+        lastOrder: null, // { id, token, timestamp, message, waUrl, waNumber, statusData }
+        orderSavePromise: null,
+        statusPollTimer: null,
+        cancelFormOpen: false,
         map: null,
         originMarker: null,
         customerMarker: null,
@@ -141,6 +145,8 @@
         header: document.querySelector(".site-header"),
         mobileToggle: document.getElementById("mobile-menu-toggle"),
         mobileDrawer: document.getElementById("mobile-nav-drawer"),
+        headerOrderStatusBtn: document.getElementById("header-order-status-btn"),
+        headerOrderStatusLabel: document.getElementById("header-order-status-label"),
         headerCartBtn: document.getElementById("header-cart-btn"),
         headerCartCount: document.getElementById("header-cart-count"),
         heroFeaturedTrigger: document.getElementById("hero-featured-trigger"),
@@ -234,10 +240,13 @@
 
         confirmOrderId: document.getElementById("confirm-order-id"),
         confirmOrderTime: document.getElementById("confirm-order-time"),
+        confirmStatusCard: document.getElementById("confirm-status-card"),
+        confirmLiveStatusPill: document.getElementById("confirm-live-status-pill"),
+        confirmCancelArea: document.getElementById("confirm-cancel-area"),
         confirmSummaryPreview: document.getElementById("confirm-summary-preview"),
         confirmCopyBtn: document.getElementById("confirm-copy-btn"),
         confirmReopenWa: document.getElementById("confirm-reopen-wa"),
-        confirmBackEditBtn: document.getElementById("confirm-back-edit-btn"),
+        confirmRefreshStatusBtn: document.getElementById("confirm-refresh-status-btn"),
         confirmNewOrderBtn: document.getElementById("confirm-new-order-btn"),
 
         headerBrandTrigger: document.getElementById("header-brand-trigger"),
@@ -1161,7 +1170,7 @@
                 </div>
                 <div class="bestseller-body">
                     <h3 class="bestseller-name">${escapeHtml(item.name)}</h3>
-                    <p class="bestseller-desc">${escapeHtml(item.description)}</p>
+                    ${item.description ? `<p class="bestseller-desc">${escapeHtml(item.description)}</p>` : ""}
                     <div class="bestseller-foot">
                         <span class="bestseller-price">${formatRupiah(item.price)}</span>
                         <span class="bestseller-cta">
@@ -1216,7 +1225,7 @@
                 <div class="menu-card-body">
                     <div class="menu-card-clickable" role="button" tabindex="0" data-open-modal="${item.id}">
                         <h3 class="menu-card-title">${escapeHtml(item.name)}</h3>
-                        <p class="menu-card-desc">${escapeHtml(item.description)}</p>
+                        ${item.description ? `<p class="menu-card-desc">${escapeHtml(item.description)}</p>` : ""}
                     </div>
                     <div class="menu-card-footer">
                         <div class="menu-card-price-block">
@@ -1558,7 +1567,345 @@
         return true;
     }
 
+    function saveActiveOrder() {
+        if (!state.lastOrder) {
+            try {
+                localStorage.removeItem(ACTIVE_ORDER_STORAGE_KEY);
+            } catch (_) {}
+            syncHeaderOrderButton();
+            return;
+        }
+        saveStorage(ACTIVE_ORDER_STORAGE_KEY, state.lastOrder);
+        syncHeaderOrderButton();
+    }
+
+    function restoreActiveOrder() {
+        const saved = loadStorage(ACTIVE_ORDER_STORAGE_KEY, null);
+        if (!saved || typeof saved !== "object" || !saved.id) return;
+        state.lastOrder = saved;
+        syncHeaderOrderButton();
+    }
+
+    function syncHeaderOrderButton() {
+        if (!dom.headerOrderStatusBtn) return;
+        const order = state.lastOrder;
+        if (!order || !order.id) {
+            dom.headerOrderStatusBtn.hidden = true;
+            return;
+        }
+        dom.headerOrderStatusBtn.hidden = false;
+        if (dom.headerOrderStatusLabel) {
+            const st = order.statusData && order.statusData.status;
+            const cs = order.statusData && order.statusData.cancel_status;
+            if (cs === "pending") {
+                dom.headerOrderStatusLabel.textContent = "Batal Menunggu";
+            } else if (st === "diproses") {
+                dom.headerOrderStatusLabel.textContent = "Sedang Diproses";
+            } else if (st === "selesai") {
+                dom.headerOrderStatusLabel.textContent = "Pesanan Selesai";
+            } else if (st === "dibatalkan") {
+                dom.headerOrderStatusLabel.textContent = "Dibatalkan";
+            } else {
+                dom.headerOrderStatusLabel.textContent = "Status Pesanan";
+            }
+        }
+    }
+
+    function stopOrderStatusPolling() {
+        if (state.statusPollTimer) {
+            clearInterval(state.statusPollTimer);
+            state.statusPollTimer = null;
+        }
+    }
+
+    function startOrderStatusPolling() {
+        stopOrderStatusPolling();
+        if (!state.lastOrder || !state.lastOrder.token) return;
+        state.statusPollTimer = setInterval(() => {
+            if (dom.cartDrawer.hidden || dom.cartConfirmationView.hidden || !state.lastOrder) {
+                stopOrderStatusPolling();
+                return;
+            }
+            const st = state.lastOrder.statusData && state.lastOrder.statusData.status;
+            if (st === "selesai" || st === "dibatalkan") {
+                stopOrderStatusPolling();
+                return;
+            }
+            fetchOrderLiveStatus({ silent: true });
+        }, 15000);
+    }
+
+    function getOrderStatusPresentation(statusData) {
+        const st = (statusData && statusData.status) || "baru";
+        if (st === "diproses") {
+            return { label: "Sedang Diproses Resto", modifier: "order-live-badge--diproses" };
+        }
+        if (st === "selesai") {
+            return { label: "Pesanan Selesai", modifier: "order-live-badge--selesai" };
+        }
+        if (st === "dibatalkan") {
+            return { label: "Pesanan Dibatalkan", modifier: "order-live-badge--dibatalkan" };
+        }
+        return { label: "Menunggu Konfirmasi Resto", modifier: "order-live-badge--baru" };
+    }
+
+    function buildCancelFollowupWaUrl(order, reason) {
+        const waNum = order.waNumber || state.selectedWaNumber || DEFAULT_WA_NUMBER;
+        const text = [
+            `Halo SNACKER, saya ingin mengonfirmasi *Pengajuan Pembatalan Pesanan*:`,
+            `ID Pesanan: ${order.id}`,
+            `Alasan: ${reason}`,
+            `Mohon konfirmasi persetujuan dari pihak resto. Terima kasih.`
+        ].join("\n");
+        return `https://wa.me/${waNum}?text=${encodeURIComponent(text)}`;
+    }
+
+    function renderOrderStatusPanel() {
+        if (!dom.confirmStatusCard || !dom.confirmLiveStatusPill || !dom.confirmCancelArea) return;
+        const order = state.lastOrder;
+        if (!order) {
+            dom.confirmStatusCard.hidden = true;
+            return;
+        }
+        dom.confirmStatusCard.hidden = false;
+
+        const sd = order.statusData || {
+            status: "baru",
+            cancel_status: "none",
+            cancel_reason: "",
+            cancel_decision_note: "",
+            can_request_cancel: Boolean(order.token),
+            cancel_block_reason: null
+        };
+
+        const pres = getOrderStatusPresentation(sd);
+        dom.confirmLiveStatusPill.textContent = pres.label;
+        dom.confirmLiveStatusPill.className = `order-live-badge ${pres.modifier}`;
+
+        // Waiting for backend record / token
+        if (!order.token) {
+            dom.confirmCancelArea.innerHTML = `
+                <p class="cancel-policy-note">Menyinkronkan status pesanan dengan server resto...</p>
+            `;
+            return;
+        }
+
+        const status = sd.status || "baru";
+        const cancelStatus = sd.cancel_status || "none";
+
+        if (status === "dibatalkan") {
+            state.cancelFormOpen = false;
+            dom.confirmCancelArea.innerHTML = `
+                <div class="cancel-state-box cancel-state-box--cancelled">
+                    <strong>Pesanan Dibatalkan</strong>
+                    <p>${escapeHtml(sd.cancel_decision_note || "Pesanan ini telah dibatalkan oleh pihak resto.")}</p>
+                    ${sd.cancel_decided_at ? `<span class="cancel-meta-time">Diperbarui: ${escapeHtml(sd.cancel_decided_at)}</span>` : ""}
+                </div>
+            `;
+            return;
+        }
+
+        if (status === "selesai") {
+            state.cancelFormOpen = false;
+            dom.confirmCancelArea.innerHTML = `
+                <div class="cancel-state-box cancel-state-box--done">
+                    <strong>Pesanan Selesai</strong>
+                    <p>Pesanan sudah selesai dan tidak dapat dibatalkan. Terima kasih telah memesan di SNACKER!</p>
+                </div>
+            `;
+            return;
+        }
+
+        if (status === "diproses") {
+            state.cancelFormOpen = false;
+            const rejectedExtra = cancelStatus === "rejected" && sd.cancel_decision_note
+                ? `<p class="cancel-decision-quote"><strong>Catatan resto:</strong> ${escapeHtml(sd.cancel_decision_note)}</p>`
+                : "";
+            dom.confirmCancelArea.innerHTML = `
+                <div class="cancel-state-box cancel-state-box--locked">
+                    <strong>Tidak Dapat Dibatalkan</strong>
+                    <p>Pesanan sudah dalam proses oleh dapur resto sehingga tidak dapat dibatalkan lagi.</p>
+                    ${rejectedExtra}
+                </div>
+            `;
+            return;
+        }
+
+        if (cancelStatus === "rejected") {
+            state.cancelFormOpen = false;
+            dom.confirmCancelArea.innerHTML = `
+                <div class="cancel-state-box cancel-state-box--rejected">
+                    <strong>Pengajuan Pembatalan Ditolak Resto</strong>
+                    <p>Pengajuan pembatalan Anda telah ditolak oleh pihak resto sehingga pesanan <strong>tidak dapat dibatalkan</strong> dan tetap dilanjutkan.</p>
+                    ${sd.cancel_decision_note ? `<p class="cancel-decision-quote"><strong>Alasan resto:</strong> ${escapeHtml(sd.cancel_decision_note)}</p>` : ""}
+                    ${sd.cancel_decided_at ? `<span class="cancel-meta-time">Diputuskan: ${escapeHtml(sd.cancel_decided_at)}</span>` : ""}
+                </div>
+            `;
+            return;
+        }
+
+        if (cancelStatus === "pending") {
+            state.cancelFormOpen = false;
+            const followupUrl = buildCancelFollowupWaUrl(order, sd.cancel_reason || "-");
+            dom.confirmCancelArea.innerHTML = `
+                <div class="cancel-state-box cancel-state-box--pending">
+                    <strong>Pengajuan Pembatalan Menunggu Persetujuan Resto</strong>
+                    <p>Pembatalan belum berlaku sampai disetujui oleh pihak resto. Jika resto menolak atau pesanan mulai diproses, pesanan tidak dapat dibatalkan.</p>
+                    ${sd.cancel_reason ? `<p class="cancel-decision-quote"><strong>Alasan Anda:</strong> ${escapeHtml(sd.cancel_reason)}</p>` : ""}
+                    ${sd.cancel_requested_at ? `<span class="cancel-meta-time">Diajukan: ${escapeHtml(sd.cancel_requested_at)}</span>` : ""}
+                    <a href="${escapeHtml(followupUrl)}" target="_blank" rel="noopener noreferrer" class="btn-cancel-wa-link">Kabari Admin via WhatsApp ↗</a>
+                </div>
+            `;
+            return;
+        }
+
+        // Allowed: status === 'baru' && cancel_status === 'none'
+        if (state.cancelFormOpen) {
+            dom.confirmCancelArea.innerHTML = `
+                <form class="cancel-request-form" id="cancel-request-form" novalidate>
+                    <label for="cancel-reason-input" class="option-label">Alasan Pengajuan Pembatalan <span class="required-star">*</span></label>
+                    <textarea id="cancel-reason-input" class="modal-note-input form-textarea" rows="2" maxlength="250" placeholder="Contoh: Salah pilih menu / salah alamat pengantaran (min. 5 karakter)" required></textarea>
+                    <p class="cancel-policy-note">Pengajuan ini memerlukan persetujuan pihak resto. Jika ditolak atau pesanan sudah diproses, pembatalan tidak dapat dilakukan.</p>
+                    <p class="field-error" id="cancel-request-error" role="alert" hidden></p>
+                    <div class="cancel-form-actions">
+                        <button type="button" class="btn btn-outline btn-sm-block" id="btn-close-cancel-form">Batal</button>
+                        <button type="submit" class="btn btn-danger-outline btn-sm-block" id="btn-submit-cancel-request">Kirim Pengajuan</button>
+                    </div>
+                </form>
+            `;
+        } else {
+            dom.confirmCancelArea.innerHTML = `
+                <p class="cancel-policy-note">Pembatalan hanya dapat diajukan sebelum pesanan diproses dan memerlukan persetujuan resto. Jika ditolak atau sudah diproses, pesanan tidak dapat dibatalkan.</p>
+                <button type="button" class="btn btn-danger-outline btn-full" id="btn-open-cancel-form">Ajukan Pembatalan Pesanan</button>
+            `;
+        }
+    }
+
+    async function fetchOrderLiveStatus({ silent = false } = {}) {
+        if (!state.lastOrder) return null;
+        if (state.orderSavePromise) {
+            await state.orderSavePromise.catch(() => null);
+        }
+        const order = state.lastOrder;
+        if (!order || !order.id || !order.token) {
+            if (!silent) showToast("Status pesanan belum tersinkron dengan server.");
+            return null;
+        }
+        try {
+            const url = `${API_URLS.orders}/${encodeURIComponent(order.id)}/status?token=${encodeURIComponent(order.token)}`;
+            const res = await fetch(url, {
+                method: "GET",
+                credentials: "same-origin",
+                headers: { Accept: "application/json", "X-Order-Token": order.token }
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok && data.ok && data.order) {
+                order.statusData = data.order;
+                saveActiveOrder();
+                renderOrderStatusPanel();
+                if (!silent) {
+                    const pres = getOrderStatusPresentation(data.order);
+                    showToast(`Status pesanan: ${pres.label}`);
+                }
+                return data.order;
+            }
+            if (!silent) {
+                showToast(data.message || "Gagal memeriksa status pesanan.");
+            }
+        } catch (_) {
+            if (!silent) showToast("Tidak dapat terhubung ke server.");
+        }
+        return null;
+    }
+
+    async function submitCancellationRequest(reasonText) {
+        const errEl = document.getElementById("cancel-request-error");
+        const submitBtn = document.getElementById("btn-submit-cancel-request");
+        const reason = String(reasonText || "").trim();
+
+        if (reason.length < 5) {
+            if (errEl) {
+                errEl.textContent = "Mohon tuliskan alasan pembatalan minimal 5 karakter.";
+                errEl.hidden = false;
+            }
+            return;
+        }
+
+        if (state.orderSavePromise) {
+            await state.orderSavePromise.catch(() => null);
+        }
+
+        const order = state.lastOrder;
+        if (!order || !order.id || !order.token) {
+            if (errEl) {
+                errEl.textContent = "Data pesanan belum siap di server. Coba beberapa detik lagi.";
+                errEl.hidden = false;
+            }
+            return;
+        }
+
+        if (errEl) errEl.hidden = true;
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.textContent = "Mengirim...";
+        }
+
+        try {
+            const headers = {
+                "Content-Type": "application/json",
+                Accept: "application/json",
+                "X-Order-Token": order.token
+            };
+            const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+            if (csrfMeta && csrfMeta.content) {
+                headers["X-CSRF-TOKEN"] = csrfMeta.content;
+            }
+
+            const res = await fetch(`${API_URLS.orders}/${encodeURIComponent(order.id)}/cancel-request`, {
+                method: "POST",
+                credentials: "same-origin",
+                headers,
+                body: JSON.stringify({ token: order.token, reason })
+            });
+            const data = await res.json().catch(() => ({}));
+
+            if (data.order) {
+                order.statusData = data.order;
+                saveActiveOrder();
+            }
+
+            if (res.ok && data.ok) {
+                state.cancelFormOpen = false;
+                renderOrderStatusPanel();
+                showToast(data.message || "Pengajuan pembatalan dikirim.");
+            } else {
+                const msg = (data.errors && Object.values(data.errors).flat()[0])
+                    || data.message
+                    || "Pengajuan pembatalan tidak dapat diproses.";
+                if (data.order && !data.order.can_request_cancel) {
+                    state.cancelFormOpen = false;
+                    renderOrderStatusPanel();
+                    showToast(msg);
+                } else if (errEl) {
+                    errEl.textContent = msg;
+                    errEl.hidden = false;
+                }
+            }
+        } catch (_) {
+            if (errEl) {
+                errEl.textContent = "Gagal menghubungi server. Silakan coba lagi.";
+                errEl.hidden = false;
+            }
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.textContent = "Kirim Pengajuan";
+            }
+        }
+    }
+
     function showCheckoutActiveView() {
+        stopOrderStatusPolling();
         dom.cartConfirmationView.hidden = true;
         dom.cartActiveView.hidden = false;
         dom.cartDrawerEyebrow.textContent = "Ringkasan & Checkout";
@@ -1577,12 +1924,23 @@
 
         dom.cartActiveView.hidden = true;
         dom.cartConfirmationView.hidden = false;
-        dom.cartDrawerEyebrow.textContent = "Konfirmasi Pesanan";
-        dom.cartDrawerTitle.textContent = "Terkirim ke WhatsApp";
+        dom.cartDrawerEyebrow.textContent = "Status & Konfirmasi";
+        dom.cartDrawerTitle.textContent = "Pesanan Anda";
+        renderOrderStatusPanel();
+        startOrderStatusPolling();
+    }
+
+    function openTrackedOrderDrawer() {
+        if (!state.lastOrder) return;
+        showOrderConfirmationView(state.lastOrder);
+        dom.cartDrawer.hidden = false;
+        syncBodyScrollLock();
+        fetchOrderLiveStatus({ silent: true });
+        dom.closeCartDrawer.focus();
     }
 
     function logOrderToBackend(orderId) {
-        if (!API_URLS.orders || window.location.protocol === "file:") return;
+        if (!API_URLS.orders || window.location.protocol === "file:") return Promise.resolve(null);
         const totals = getCartTotals();
         const delivery = calculateDeliverySummary();
         const fee = state.orderType === "pickup" || delivery.isPendingPin ? 0 : delivery.fee;
@@ -1618,15 +1976,36 @@
             headers["X-CSRF-TOKEN"] = csrfMeta.content;
         }
 
-        fetch(API_URLS.orders, {
+        const promise = fetch(API_URLS.orders, {
             method: "POST",
             credentials: "same-origin",
             headers,
             body: JSON.stringify(payload),
             keepalive: true
-        }).catch(() => {
-            // Non-blocking background log; WhatsApp dispatch remains unaffected
-        });
+        })
+            .then((res) => res.json().catch(() => null))
+            .then((data) => {
+                if (data && data.ok && state.lastOrder) {
+                    if (data.order_code) {
+                        state.lastOrder.id = data.order_code;
+                        if (dom.confirmOrderId) dom.confirmOrderId.textContent = `ID: ${data.order_code}`;
+                    }
+                    if (data.customer_token) {
+                        state.lastOrder.token = data.customer_token;
+                    }
+                    if (data.order) {
+                        state.lastOrder.statusData = data.order;
+                    }
+                    saveActiveOrder();
+                    renderOrderStatusPanel();
+                    startOrderStatusPolling();
+                }
+                return data;
+            })
+            .catch(() => null);
+
+        state.orderSavePromise = promise;
+        return promise;
     }
 
     function handleOrderSubmit() {
@@ -1637,8 +2016,18 @@
         const message = buildStructuredOrderMessage(orderId, timestamp);
         const waUrl = `https://wa.me/${state.selectedWaNumber}?text=${encodeURIComponent(message)}`;
 
-        state.lastOrder = { id: orderId, timestamp, message, waUrl };
+        state.cancelFormOpen = false;
+        state.lastOrder = {
+            id: orderId,
+            token: "",
+            timestamp,
+            message,
+            waUrl,
+            waNumber: state.selectedWaNumber,
+            statusData: null
+        };
         saveCustomerDraft();
+        saveActiveOrder();
         logOrderToBackend(orderId);
 
         window.open(waUrl, "_blank", "noopener,noreferrer");
@@ -1714,7 +2103,9 @@
 
         dom.modalItemTitle.textContent = item.name;
         dom.modalItemPrice.textContent = formatRupiah(item.price);
-        dom.modalItemDesc.textContent = item.fullDescription || item.description;
+        const simpleDesc = (item.description || "").trim();
+        dom.modalItemDesc.textContent = simpleDesc;
+        dom.modalItemDesc.hidden = !simpleDesc;
 
         const preset = OPTION_PRESETS[item.optionsType];
         if (preset) {
@@ -1772,6 +2163,7 @@
     }
 
     function closeCartDrawer() {
+        stopOrderStatusPolling();
         dom.cartDrawer.hidden = true;
         syncBodyScrollLock();
     }
@@ -2307,12 +2699,44 @@
             handleOrderSubmit();
         });
 
-        // Confirmation View
+        // Confirmation View & Live Order Status / Cancellation
+        if (dom.headerOrderStatusBtn) {
+            dom.headerOrderStatusBtn.addEventListener("click", openTrackedOrderDrawer);
+        }
         dom.confirmCopyBtn.addEventListener("click", copyOrderSummary);
-        dom.confirmBackEditBtn.addEventListener("click", showCheckoutActiveView);
+        if (dom.confirmRefreshStatusBtn) {
+            dom.confirmRefreshStatusBtn.addEventListener("click", () => fetchOrderLiveStatus({ silent: false }));
+        }
+        if (dom.confirmCancelArea) {
+            dom.confirmCancelArea.addEventListener("click", (e) => {
+                if (e.target.closest("#btn-open-cancel-form")) {
+                    state.cancelFormOpen = true;
+                    renderOrderStatusPanel();
+                    const input = document.getElementById("cancel-reason-input");
+                    if (input) input.focus();
+                    return;
+                }
+                if (e.target.closest("#btn-close-cancel-form")) {
+                    state.cancelFormOpen = false;
+                    renderOrderStatusPanel();
+                }
+            });
+            dom.confirmCancelArea.addEventListener("submit", (e) => {
+                if (e.target && e.target.id === "cancel-request-form") {
+                    e.preventDefault();
+                    const input = document.getElementById("cancel-reason-input");
+                    submitCancellationRequest(input ? input.value : "");
+                }
+            });
+        }
         dom.confirmNewOrderBtn.addEventListener("click", () => {
             clearCart();
-            state.lastOrder = null;
+            const st = state.lastOrder && state.lastOrder.statusData && state.lastOrder.statusData.status;
+            if (st === "selesai" || st === "dibatalkan") {
+                state.lastOrder = null;
+                saveActiveOrder();
+            }
+            state.cancelFormOpen = false;
             showCheckoutActiveView();
             closeCartDrawer();
             showToast("Siap membuat pesanan baru!");
@@ -2442,6 +2866,10 @@
         }
 
         restoreCustomerDraft();
+        restoreActiveOrder();
+        if (state.lastOrder && state.lastOrder.token) {
+            fetchOrderLiveStatus({ silent: true });
+        }
         renderCategoryPills();
         renderBestSellers();
         renderMenuCatalog();

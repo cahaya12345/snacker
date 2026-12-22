@@ -30,7 +30,7 @@ class MenuItemSeeder extends Seeder
                     'price' => (int) ($item['price'] ?? 0),
                     'badge' => (string) ($item['badge'] ?? ''),
                     'description' => (string) ($item['description'] ?? ''),
-                    'full_description' => (string) ($item['fullDescription'] ?? ($item['description'] ?? '')),
+                    'full_description' => '',
                     'image' => (string) ($item['image'] ?? 'images/ayam-bakar.jpg'),
                     'options_type' => (string) ($item['optionsType'] ?? 'none'),
                     'is_best_seller' => !empty($item['isBestSeller']),

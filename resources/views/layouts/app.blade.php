@@ -18,7 +18,7 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 
     <!-- Stylesheet -->
-    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261221c">
+    <link rel="stylesheet" href="{{ asset('css/style.css') }}?v=20261222b">
 </head>
 <body data-admin-authenticated="{{ !empty($isAdminAuthenticated) ? 'true' : 'false' }}">
     <a class="skip-link" href="#menu">Langsung ke Daftar Menu</a>

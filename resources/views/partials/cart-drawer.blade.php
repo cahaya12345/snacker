@@ -326,6 +326,16 @@
                     </div>
                 </div>
 
+                <div class="confirm-status-card" id="confirm-status-card">
+                    <div class="confirm-status-head">
+                        <span class="confirm-status-heading">Status Pesanan</span>
+                        <span class="order-live-badge order-live-badge--baru" id="confirm-live-status-pill">Menunggu Konfirmasi Resto</span>
+                    </div>
+                    <div class="confirm-cancel-area" id="confirm-cancel-area">
+                        <!-- Rendered dynamically by public/js/main.js -->
+                    </div>
+                </div>
+
                 <div class="confirm-preview-card">
                     <div class="confirm-preview-head">
                         <span>Ringkasan Pesanan</span>
@@ -349,7 +359,7 @@
                     <span>Buka Ulang WhatsApp</span>
                 </a>
                 <div class="confirm-secondary-row">
-                    <button type="button" class="btn btn-outline btn-full" id="confirm-back-edit-btn">Ubah Pesanan</button>
+                    <button type="button" class="btn btn-outline btn-full" id="confirm-refresh-status-btn">Cek Status Terbaru</button>
                     <button type="button" class="btn btn-primary btn-full" id="confirm-new-order-btn">Buat Pesanan Baru</button>
                 </div>
             </div>

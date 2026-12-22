@@ -26,6 +26,11 @@
         </nav>
 
         <div class="header-actions">
+            <button type="button" class="header-order-btn" id="header-order-status-btn" aria-label="Cek status pesanan terakhir" hidden>
+                <span class="header-order-dot" aria-hidden="true"></span>
+                <span id="header-order-status-label">Status Pesanan</span>
+            </button>
+
             <button type="button" class="header-cart-btn" id="header-cart-btn" aria-label="Buka daftar pesanan" hidden>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
